@@ -66,7 +66,7 @@ for h in "" pve fnos fnos2 dsm mon sunshine ssh; do
   n=${h:+$h.}$D
   ck "$n 解析" "$(for k in 1 2 3; do dig +short @223.5.5.5 +time=3 +tries=1 $n A 2>/dev/null | head -1 | grep -qE '^[0-9]+\.' && echo OK && break; sleep 1; done)" "OK"
 done
-ck "旧 ikuai/spice 已清理" "$(getent ahosts ikuai.$D | wc -l)$(getent ahosts spice.$D | wc -l)" "00"
+ck "旧 ikuai/spice 已清理(NXDOMAIN)" "$(for h in ikuai spice; do dig +short @223.5.5.5 +time=3 +tries=1 $h.$D A 2>/dev/null | grep -cE '^[0-9]+\.' ; done | tr -d '\n')" "00"
 echo "-- 9. 备份自检 --"
 ck "NFS 备份挂载" "$(mountpoint -q /mnt/dsm-backup && echo OK || echo NO)" "OK"
 ck "restic 24h 内快照" "$(find /mnt/dsm-backup/nas-backup/restic/snapshots -type f -mmin -1440 2>/dev/null | grep -q . && echo FRESH || echo STALE)" "FRESH"
