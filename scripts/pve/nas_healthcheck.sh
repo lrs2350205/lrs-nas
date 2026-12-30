@@ -1,11 +1,21 @@
 #!/bin/bash
-# NAS 一键健康检查 v2.0 (2026-12-30 最终版) —— 在 PVE 上以 root 运行： bash /root/nas_healthcheck.sh
+# NAS 一键健康检查 v2.1 (2026-12-30 PVE9/核显直通最终版) —— 在 PVE 上以 root 运行： bash /root/nas_healthcheck.sh
 # 只读检查，不改任何配置；输出每项 PASS/WARN/FAIL
 G='\033[32m'; Y='\033[33m'; R='\033[31m'; N='\033[0m'
 ok(){ echo -e "${G}[PASS]${N} $1"; }
 wn(){ echo -e "${Y}[WARN]${N} $1"; }
 fl(){ echo -e "${R}[FAIL]${N} $1"; }
-echo "==== NAS 健康检查 v2.0 $(date '+%F %T') ===="
+echo "==== NAS 健康检查 v2.1 $(date '+%F %T') ===="
+
+# PVE 9 / 内核 / QEMU 版本 + 101 核显直通配置（2026-12-30 升级后）
+pv=$(dpkg-query -W -f='${Version}' pve-manager 2>/dev/null)
+case "$pv" in 9.*) ok "pve-manager $pv（PVE 9.x）";; *) wn "pve-manager=${pv:-未知}（预期 9.x）";; esac
+kv=$(uname -r)
+case "$kv" in 7.*|6.8*) ok "运行内核 $kv";; *) wn "运行内核 $kv（预期 7.0/6.8）";; esac
+qv=$(dpkg-query -W -f='${Version}' pve-qemu-kvm 2>/dev/null)
+case "$qv" in 11.*) ok "pve-qemu-kvm $qv（QEMU 11）";; *) wn "pve-qemu-kvm=${qv:-未知}（预期 11.x）";; esac
+grep -q '^hostpci0:.*legacy-igd=1' /etc/pve/qemu-server/101.conf 2>/dev/null && grep -q '^vga: none' /etc/pve/qemu-server/101.conf && ok "VM101 核显直通配置(legacy-igd + vga none) 在位" || wn "VM101 核显直通配置缺失（见 second-env §五）"
+grep -q '^hostpci' /etc/pve/qemu-server/118.conf 2>/dev/null && wn "VM118 仍有 hostpci（核显应只归 101）" || ok "VM118 无 hostpci（核显不占）"
 
 ip -4 addr show 2>/dev/null | grep -q '192\.168\.1\.12/' && ok "管理 IP 192.168.1.12 已配置" || fl "管理 IP 192.168.1.12 未配置（跑 bash /root/setup_nas_network.sh）"
 ip route 2>/dev/null | grep -q '^default' && ok "默认路由: $(ip route | awk '/^default/{print $0; exit}')" || fl "缺少默认路由"
@@ -41,7 +51,8 @@ st=$(pct status 110 2>/dev/null | awk '{print $2}')
 [ "$st" = "running" ] && ok "LXC110 运行中" || wn "LXC110 状态=$st（pct start 110）"
 
 pct exec 110 -- bash -c 'timeout 4 bash -c "echo > /dev/tcp/223.5.5.5/443"' >/dev/null 2>&1 && ok "LXC110 内可上外网" || fl "LXC110 无外网（检查 veth/网关 .10）"
-pct exec 110 -- bash -c 'docker ps --format "{{.Names}}" 2>/dev/null' 2>/dev/null | grep -q lucky && ok "LXC110 Docker: lucky/sun-panel/portainer 在线" || wn "LXC110 Docker 容器需检查（pct exec 110 -- docker ps）"
+dn=$(pct exec 110 -- bash -c 'docker ps --format "{{.Names}}" 2>/dev/null' 2>/dev/null | grep -cE '^(lucky|sun-panel|portainer)$')
+[ "$dn" = "3" ] && ok "LXC110 Docker: lucky/sun-panel/portainer 在线 (3/3)" || wn "LXC110 Docker 仅 $dn/3 在线（pct exec 110 -- docker ps -a）"
 
 timeout 3 bash -c "echo > /dev/tcp/192.168.110.118/5666" 2>/dev/null && ok "fnOS 5666 可达" || fl "fnOS 5666 不可达"
 timeout 3 bash -c "echo > /dev/tcp/192.168.110.12/5001" 2>/dev/null && ok "SA6400 DSM 5001 可达" || fl "SA6400 DSM 5001 不可达"

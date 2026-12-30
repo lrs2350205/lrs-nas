@@ -1,15 +1,15 @@
 {
-  "zone": "lrs2350205.dpdns.org",
+  "zone": "nas.example.com",
   "note": "全部 CNAME 指向命名隧道 nas-pve，proxied=true；根域名不要保留 AAAA",
   "records": [
-    { "name": "lrs2350205.dpdns.org", "type": "CNAME", "content": "ce3c494b-bcee-4194-a3cf-c2e8b251ba37.cfargotunnel.com", "proxied": true },
-    { "name": "pve.lrs2350205.dpdns.org", "type": "CNAME", "content": "ce3c494b-bcee-4194-a3cf-c2e8b251ba37.cfargotunnel.com", "proxied": true },
-    { "name": "fnos.lrs2350205.dpdns.org", "type": "CNAME", "content": "ce3c494b-bcee-4194-a3cf-c2e8b251ba37.cfargotunnel.com", "proxied": true },
-    { "name": "fnos2.lrs2350205.dpdns.org", "type": "CNAME", "content": "ce3c494b-bcee-4194-a3cf-c2e8b251ba37.cfargotunnel.com", "proxied": true },
-    { "name": "dsm.lrs2350205.dpdns.org", "type": "CNAME", "content": "ce3c494b-bcee-4194-a3cf-c2e8b251ba37.cfargotunnel.com", "proxied": true },
-    { "name": "mon.lrs2350205.dpdns.org", "type": "CNAME", "content": "ce3c494b-bcee-4194-a3cf-c2e8b251ba37.cfargotunnel.com", "proxied": true },
-    { "name": "sunshine.lrs2350205.dpdns.org", "type": "CNAME", "content": "ce3c494b-bcee-4194-a3cf-c2e8b251ba37.cfargotunnel.com", "proxied": true },
-    { "name": "ssh.lrs2350205.dpdns.org", "type": "CNAME", "content": "ce3c494b-bcee-4194-a3cf-c2e8b251ba37.cfargotunnel.com", "proxied": true }
+    { "name": "nas.example.com", "type": "CNAME", "content": "<TUNNEL_ID>.cfargotunnel.com", "proxied": true },
+    { "name": "pve.nas.example.com", "type": "CNAME", "content": "<TUNNEL_ID>.cfargotunnel.com", "proxied": true },
+    { "name": "fnos.nas.example.com", "type": "CNAME", "content": "<TUNNEL_ID>.cfargotunnel.com", "proxied": true },
+    { "name": "fnos2.nas.example.com", "type": "CNAME", "content": "<TUNNEL_ID>.cfargotunnel.com", "proxied": true },
+    { "name": "dsm.nas.example.com", "type": "CNAME", "content": "<TUNNEL_ID>.cfargotunnel.com", "proxied": true },
+    { "name": "mon.nas.example.com", "type": "CNAME", "content": "<TUNNEL_ID>.cfargotunnel.com", "proxied": true },
+    { "name": "sunshine.nas.example.com", "type": "CNAME", "content": "<TUNNEL_ID>.cfargotunnel.com", "proxied": true },
+    { "name": "ssh.nas.example.com", "type": "CNAME", "content": "<TUNNEL_ID>.cfargotunnel.com", "proxied": true }
   ],
   "removed": ["根 AAAA (LuckyDDNS IPv6)", "ikuai CNAME", "spice CNAME"]
 }

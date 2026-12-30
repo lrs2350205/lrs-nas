@@ -87,7 +87,7 @@
 
 | 过去做法 | 2026 做法（已落地） |
 |---|---|
-| 用网页肉眼盯面板、出问题再 SSH 翻日志 | Beszel **MCP 只读接口**（`https://mon.lrs2350205.dpdns.org/mcp`，Bearer API Key，10 个 tools：get_system/list_systems/get_system_stats/get_container_stats/get_disk_health/list_alerts/list_alert_events/list_containers/list_services/list_network_monitors），AI 助手可直接回答「现在内存/磁盘/哪台挂了」 |
+| 用网页肉眼盯面板、出问题再 SSH 翻日志 | Beszel **MCP 只读接口**（`https://mon.nas.example.com/mcp`，Bearer API Key，10 个 tools：get_system/list_systems/get_system_stats/get_container_stats/get_disk_health/list_alerts/list_alert_events/list_containers/list_services/list_network_monitors），AI 助手可直接回答「现在内存/磁盘/哪台挂了」 |
 | 人工记忆配置、改动靠自觉备份 | restic 每日 03:30 + `nas-backup.timer`，`restore latest` 一条命令回滚 |
 | 手工调内存、卡了才加 swap | zram zstd + swappiness + VM 内存配额一次算清（可用 0.38G→1.3G） |
 | 自检靠零散命令 | `nas_healthcheck.sh` v2.0（36 项）+ `nas_public_entry_check.sh` v2.1（70 项 PASS/FAIL 判定），任何 AI/人 30 秒拿到结论 |
@@ -102,3 +102,22 @@ gh search repos "self-hosted nas" --sort stars --limit 30
 gh search repos "lightweight monitoring docker" --sort stars --limit 20
 # 注：个别查询在弱网下可能 EOF，加 sleep 重试即可
 ```
+
+## 六、第二轮调研（2026-12-30 晚：PVE 9.x / QEMU 11 / 核显直通 / 容器新版）
+
+> 目标：为「升级 PVE 9.x + QEMU 11 + `12-n100-q10.rom` 修核显直通 + 全软件检查升级」找可借鉴项。检索命令：`gh search repos "proxmox" --sort stars`、`gh search repos "proxmox 9"`、`gh search repos "proxmox igd passthrough"`、`gh search repos "fnos"`；数据为 2026-12-30 晚快照。
+
+| 排名 | 项目 | Stars | 一句话 | 契合度 / 采纳 |
+|---|---|---|---|---|
+| 1 | [PVE-Tools/PVE-Tools-9](https://github.com/PVE-Tools/PVE-Tools-9) | 2.3k | 面向 PVE 9.x 的交互式运维工具箱（源管理、升级辅助、换源、监控、磁盘等，GPL-3.0，官网 pve.ciriu.com） | **中：仅借鉴菜单式检查清单思路，不安装**——其官方 README 亦声明「会执行你要求的任何操作，无论多荒谬/破坏性」，对 8G 常驻生产机风险大于收益；升级用官方 `pve8to9` + apt 完成并全程留日志 |
+| 2 | [alexandreravelli/Securing-SSH-Access-on-Proxmox-VE-9](https://github.com/alexandreravelli/Securing-SSH-Access-on-Proxmox-VE-9) | 80 | PVE 9 SSH 加固清单 | 借鉴：保留密钥登录思路，公网 SSH 只走隧道 `ssh.nas.example.com`（本机 `cloudflared access tcp`），未开放直连 |
+| 3 | [Hotte512/hotte-pve-tools](https://github.com/Hotte512/hotte-pve-tools) | 55 | 个人 PVE 小工具集 | 低：功能零散 |
+| 4 | [abualialfatih23/PVE-9-Hardening](https://github.com/abualialfatih23/PVE-9-Hardening) | 18 | PVE 9 加固脚本 | 低：脚本化硬改，回退成本高 |
+| 5 | [MaximShmyrev/proxmox-community-repo](https://github.com/MaximShmyrev/proxmox-community-repo) | 12 | PVE 社区仓库 | 低：官方 `pve-no-subscription` 已够用 |
+| 6 | [gdy666/lucky](https://github.com/gdy666/lucky) | — | 反向代理/DDNS/端口转发（110 在用） | ✅ **升级**：v2.17.3 → **3.8.1**（经 `docker.1panel.live` 加速源） |
+| 7 | [hslr-s/sun-panel](https://github.com/hslr-s/sun-panel) | — | 导航门户（根域名上游） | ✅ **升级**：v1 → **V2.0.3**（自动迁移数据并备份） |
+| 8 | [portainer/portainer](https://github.com/portainer/portainer) | — | 容器管理 | ✅ **升级**：1.24.2 → **CE 2.45.6**（`-ce:lts` 镜像，数据平滑迁移） |
+| 9 | [Sunshine (LizardByte)](https://github.com/LizardByte/Sunshine) | — | 自托管串流服务端 | ⏸ **未升级**：官方 release `v2026.914.233613`；本机为 2024.1025 第三方汉化版，配合 `sunshine.conf` 指定 adapter/output 已实测出流（QSV HEVC），升级有行为变化风险，记为可选 |
+| 10 | fnOS 生态（延续 §B） | — | CF-Server-Monitor 等 | 无新增采纳 |
+
+**本轮落地结论**：PVE 9 升级与核显直通不依赖任何第三方脚本（官方工具链 + 社区 ROM `12-n100-q10.rom` 仅作固件，不入库）；容器三件套全部换当前版本镜像并验证；安全类项目只吸收「公网入口只走隧道」这一条既有实践。

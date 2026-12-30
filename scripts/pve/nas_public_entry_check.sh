@@ -1,11 +1,11 @@
 #!/bin/bash
-# nas_public_entry_check.sh —— lrs NAS 公网入口与系统自检 v2.1 (2026-12-30 最终版)
-# 用法：bash /root/nas_public_entry_check.sh
-D=lrs2350205.dpdns.org
+# nas_public_entry_check.sh —— lrs NAS 公网入口与系统自检 v2.2 (2026-12-30 PVE9/核显直通最终版)
+# 用法：NAS_DOMAIN=nas.example.com bash /root/nas_public_entry_check.sh
+D="${NAS_DOMAIN:-nas.example.com}"   # 换成你自己的域名
 UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 PASS=0; FAIL=0
 ck(){ if [ "$2" = "$3" ]; then printf '  [PASS] %-42s %s\n' "$1" "$2"; PASS=$((PASS+1)); else printf '  [FAIL] %-42s got=%s want=%s\n' "$1" "$2" "$3"; FAIL=$((FAIL+1)); fi; }
-echo "===== $(date '+%F %T') 公网入口与系统自检 v2.1 ====="
+echo "===== $(date '+%F %T') 公网入口与系统自检 v2.2 ====="
 echo "-- 1. 服务 --"
 for s in nas-autonet nas-nat nas-wol dnsmasq cloudflared beszel beszel-agent pveproxy pvedaemon pvestatd zramswap; do ck "$s" "$(systemctl is-active $s)" "active"; done
 ck "nas-backup.timer" "$(systemctl is-active nas-backup.timer)" "active"
@@ -23,9 +23,13 @@ ck "DNAT 条数" "$(iptables -t nat -S | grep -c DNAT)" "25"
 ck "UEFI 第一启动" "$(efibootmgr -v 2>/dev/null | awk -F': ' '/BootOrder/{print $2}' | cut -d, -f1)" "0000"
 ck "zram 交换" "$(swapon --show=NAME --noheadings | grep -c zram)" "1"
 echo "-- 3. VM 直通/自启/内存 --"
-# 最终架构（2026-12-30）：核显归 118(fnOS)；101 手动开、只留音频 passthrough；117(SA6400) 自启并直通两块 12T；118 3G / 117 3G
-ck "VM101 hostpci 行数(音频)" "$(grep -c '^hostpci' /etc/pve/qemu-server/101.conf)" "1"
-ck "VM118 hostpci 行数(核显)" "$(grep -c '^hostpci' /etc/pve/qemu-server/118.conf)" "1"
+# 最终架构（2026-12-30 PVE9 版）：核显归 101(Win10Pro，legacy-igd=1 + 第三方 ROM，vga=none) + 音频 passthrough；
+# 118(fnOS) 不再直通核显（曾因占核显致 PVE 控制台黑屏，且 101/118 8G 内存下不能同开）；101 手动开；117(SA6400) 自启并直通两块 12T
+ck "VM101 hostpci 行数(核显+音频)" "$(grep -c '^hostpci' /etc/pve/qemu-server/101.conf)" "2"
+ck "VM101 核显 romfile" "$(grep '^hostpci0:' /etc/pve/qemu-server/101.conf | grep -c 'romfile=')" "1"
+ck "VM101 hostpci0 legacy-igd" "$(grep -c '^hostpci0:.*legacy-igd=1' /etc/pve/qemu-server/101.conf)" "1"
+ck "VM101 vga none" "$(grep -c '^vga: none' /etc/pve/qemu-server/101.conf)" "1"
+ck "VM118 无 hostpci(核显归101)" "$(grep -c '^hostpci' /etc/pve/qemu-server/118.conf)" "0"
 ck "VM117 数据盘条数(sata2/3)" "$(grep -c '^sata[23]:' /etc/pve/qemu-server/117.conf)" "2"
 ck "VM101 onboot(手动)" "$(grep '^onboot:' /etc/pve/qemu-server/101.conf | awk '{print $2}')" "0"
 ck "VM118 onboot" "$(grep '^onboot:' /etc/pve/qemu-server/118.conf | awk '{print $2}')" "1"
@@ -40,7 +44,7 @@ ck "VM118 运行" "$(qm status 118 | awk '{print $2}')" "running"
 echo "-- 4. 本地服务 --"
 ck "PVE 8006" "$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:8006/)" "200"
 ck "Beszel 8090" "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/)" "200"
-ck "Sun-Panel 3002" "$(curl -s -o /dev/null -w '%{http_code}' http://192.168.110.20:3002/)" "200"
+ck "Sun-Panel 3002" "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: text/html' http://192.168.110.20:3002/)" "200"   # Sun-Panel V2 对非 HTML 请求的 / 回 404，必须带 Accept
 ck "本机 SSH 22" "$(timeout 2 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/22' && echo OK)" "OK"
 echo "-- 5. 隧道上游目标 --"
 for t in '127.0.0.1 8006' '127.0.0.1 22' '127.0.0.1 8090' '192.168.110.118 5666' '192.168.110.118 5667' '192.168.110.12 5001' '192.168.110.12 2049' '192.168.110.20 3002'; do
@@ -53,11 +57,11 @@ ck "隧道 token 文件" "$(test -s /etc/cloudflared/token && echo OK)" "OK"
 ck "Registered 连接记录" "$(journalctl -u cloudflared --no-pager 2>/dev/null | grep -c 'Registered tunnel connection' | awk '{print ($1>=1)?"OK":"NONE"}')" "OK"
 echo "-- 7. 公网网页入口（PVE 侧实测） --"
 for u in "https://$D/" "https://pve.$D/" "https://fnos.$D/" "https://fnos2.$D/" "https://dsm.$D/" "https://mon.$D/"; do
-  ck "$u" "$(curl -sk -o /dev/null -w '%{http_code}' -A "$UA" --max-time 15 --retry 3 --retry-delay 1 --retry-all-errors "$u")" "200"
+  ck "$u" "$(curl -sk -o /dev/null -w '%{http_code}' -A "$UA" -H 'Accept: text/html' --max-time 15 --retry 3 --retry-delay 1 --retry-all-errors "$u")" "200"
 done
 # sunshine 入口只有 VM101(Win10Pro) 手动开机时才在线，未开时跳过不算错
 if [ "$(qm status 101 2>/dev/null | awk '{print $2}')" = "running" ]; then
-  ck "https://sunshine.$D" "$(curl -sk -o /dev/null -w '%{http_code}' -A "$UA" --max-time 15 --retry 3 --retry-delay 1 --retry-all-errors https://sunshine.$D/)" "200"
+  ck "https://sunshine.$D" "$(curl -sk -o /dev/null -w '%{http_code}' -A "$UA" -H 'Accept: text/html' --max-time 15 --retry 3 --retry-delay 1 --retry-all-errors https://sunshine.$D/)" "200"
 else
   printf '  [SKIP] %-42s %s\n' "https://sunshine.$D" "VM101 未开机(手动模式)"
 fi

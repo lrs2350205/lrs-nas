@@ -10,7 +10,7 @@ ExecStart=/opt/beszel/hub/beszel serve --http 0.0.0.0:8090 --dir /opt/beszel/dat
 Restart=always
 RestartSec=5
 Environment=MCP=true
-Environment=APP_URL=https://mon.lrs2350205.dpdns.org
+Environment=APP_URL=https://mon.nas.example.com
 
 [Install]
 WantedBy=multi-user.target

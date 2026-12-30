@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 ExecStart=/opt/beszel/agent/beszel-agent
 Environment="LISTEN=45876"
-Environment="KEY=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBiEC0k4jcUICy7D72B16EBCd+aVZUbbRdWYYdW0n6Vj"
+Environment="KEY=<BESZEL_AGENT_SSH_PUBKEY>"
 Environment="TOKEN=<BESZEL_UNIVERSAL_TOKEN>"
 Environment="HUB_URL=http://127.0.0.1:8090"
 Restart=on-failure
