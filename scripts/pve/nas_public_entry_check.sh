@@ -1,0 +1,76 @@
+#!/bin/bash
+# nas_public_entry_check.sh —— lrs NAS 公网入口与系统自检 v2.1 (2026-12-30 最终版)
+# 用法：bash /root/nas_public_entry_check.sh
+D=lrs2350205.dpdns.org
+UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+PASS=0; FAIL=0
+ck(){ if [ "$2" = "$3" ]; then printf '  [PASS] %-42s %s\n' "$1" "$2"; PASS=$((PASS+1)); else printf '  [FAIL] %-42s got=%s want=%s\n' "$1" "$2" "$3"; FAIL=$((FAIL+1)); fi; }
+echo "===== $(date '+%F %T') 公网入口与系统自检 v2.1 ====="
+echo "-- 1. 服务 --"
+for s in nas-autonet nas-nat nas-wol dnsmasq cloudflared beszel beszel-agent pveproxy pvedaemon pvestatd zramswap; do ck "$s" "$(systemctl is-active $s)" "active"; done
+ck "nas-backup.timer" "$(systemctl is-active nas-backup.timer)" "active"
+ck "frpc 停用" "$(systemctl is-enabled frpc 2>/dev/null)" "disabled"
+ck "frpc 备份" "$(test -f /etc/frp/frpc.ini.bak-retired-20261224 && echo yes)" "yes"
+ck "cloudflared 自启" "$(systemctl is-enabled cloudflared)" "enabled"
+ck "beszel 自启" "$(systemctl is-enabled beszel)" "enabled"
+ck "beszel-agent 自启" "$(systemctl is-enabled beszel-agent)" "enabled"
+ck "nas-backup 自启" "$(systemctl is-enabled nas-backup.timer)" "enabled"
+echo "-- 2. 网络 --"
+ck "vmbr2 IP" "$(ip -4 -o addr show vmbr2 | awk '{print $4}')" "192.168.1.12/24"
+ck "vmbr0 IP" "$(ip -4 -o addr show vmbr0 | awk '{print $4}')" "192.168.110.10/24"
+ck "默认路由" "$(ip route | awk '/default/{print $3" "$5}' | head -1)" "192.168.1.1 vmbr2"
+ck "DNAT 条数" "$(iptables -t nat -S | grep -c DNAT)" "25"
+ck "UEFI 第一启动" "$(efibootmgr -v 2>/dev/null | awk -F': ' '/BootOrder/{print $2}' | cut -d, -f1)" "0000"
+ck "zram 交换" "$(swapon --show=NAME --noheadings | grep -c zram)" "1"
+echo "-- 3. VM 直通/自启/内存 --"
+# 最终架构（2026-12-30）：核显归 118(fnOS)；101 手动开、只留音频 passthrough；117(SA6400) 自启并直通两块 12T；118 3G / 117 3G
+ck "VM101 hostpci 行数(音频)" "$(grep -c '^hostpci' /etc/pve/qemu-server/101.conf)" "1"
+ck "VM118 hostpci 行数(核显)" "$(grep -c '^hostpci' /etc/pve/qemu-server/118.conf)" "1"
+ck "VM117 数据盘条数(sata2/3)" "$(grep -c '^sata[23]:' /etc/pve/qemu-server/117.conf)" "2"
+ck "VM101 onboot(手动)" "$(grep '^onboot:' /etc/pve/qemu-server/101.conf | awk '{print $2}')" "0"
+ck "VM118 onboot" "$(grep '^onboot:' /etc/pve/qemu-server/118.conf | awk '{print $2}')" "1"
+ck "VM117 onboot" "$(grep '^onboot:' /etc/pve/qemu-server/117.conf | awk '{print $2}')" "1"
+ck "VM118 memory" "$(grep '^memory:' /etc/pve/qemu-server/118.conf | awk '{print $2}')" "3072"
+ck "VM117 memory" "$(grep '^memory:' /etc/pve/qemu-server/117.conf | awk '{print $2}')" "3072"
+ck "qm config 101" "$(qm config 101 >/dev/null 2>&1 && echo OK)" "OK"
+ck "qm config 118" "$(qm config 118 >/dev/null 2>&1 && echo OK)" "OK"
+ck "qm config 117" "$(qm config 117 >/dev/null 2>&1 && echo OK)" "OK"
+ck "VM117 运行" "$(qm status 117 | awk '{print $2}')" "running"
+ck "VM118 运行" "$(qm status 118 | awk '{print $2}')" "running"
+echo "-- 4. 本地服务 --"
+ck "PVE 8006" "$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:8006/)" "200"
+ck "Beszel 8090" "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/)" "200"
+ck "Sun-Panel 3002" "$(curl -s -o /dev/null -w '%{http_code}' http://192.168.110.20:3002/)" "200"
+ck "本机 SSH 22" "$(timeout 2 bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/22' && echo OK)" "OK"
+echo "-- 5. 隧道上游目标 --"
+for t in '127.0.0.1 8006' '127.0.0.1 22' '127.0.0.1 8090' '192.168.110.118 5666' '192.168.110.118 5667' '192.168.110.12 5001' '192.168.110.12 2049' '192.168.110.20 3002'; do
+  set -- $t
+  ck "上游 $1:$2" "$(for k in 1 2 3; do timeout 2 bash -c "cat < /dev/null > /dev/tcp/$1/$2" 2>/dev/null && echo OK && break; done)" "OK"
+done
+echo "-- 6. cloudflared 隧道 --"
+ck "cloudflared 进程" "$(pgrep -c cloudflared)" "1"
+ck "隧道 token 文件" "$(test -s /etc/cloudflared/token && echo OK)" "OK"
+ck "Registered 连接记录" "$(journalctl -u cloudflared --no-pager 2>/dev/null | grep -c 'Registered tunnel connection' | awk '{print ($1>=1)?"OK":"NONE"}')" "OK"
+echo "-- 7. 公网网页入口（PVE 侧实测） --"
+for u in "https://$D/" "https://pve.$D/" "https://fnos.$D/" "https://fnos2.$D/" "https://dsm.$D/" "https://mon.$D/"; do
+  ck "$u" "$(curl -sk -o /dev/null -w '%{http_code}' -A "$UA" --max-time 15 --retry 3 --retry-delay 1 --retry-all-errors "$u")" "200"
+done
+# sunshine 入口只有 VM101(Win10Pro) 手动开机时才在线，未开时跳过不算错
+if [ "$(qm status 101 2>/dev/null | awk '{print $2}')" = "running" ]; then
+  ck "https://sunshine.$D" "$(curl -sk -o /dev/null -w '%{http_code}' -A "$UA" --max-time 15 --retry 3 --retry-delay 1 --retry-all-errors https://sunshine.$D/)" "200"
+else
+  printf '  [SKIP] %-42s %s\n' "https://sunshine.$D" "VM101 未开机(手动模式)"
+fi
+echo "-- 8. 公网 DNS --"
+for h in "" pve fnos fnos2 dsm mon sunshine ssh; do
+  n=${h:+$h.}$D
+  ck "$n 解析" "$(for k in 1 2 3; do dig +short @223.5.5.5 +time=3 +tries=1 $n A 2>/dev/null | head -1 | grep -qE '^[0-9]+\.' && echo OK && break; sleep 1; done)" "OK"
+done
+ck "旧 ikuai/spice 已清理" "$(getent ahosts ikuai.$D | wc -l)$(getent ahosts spice.$D | wc -l)" "00"
+echo "-- 9. 备份自检 --"
+ck "NFS 备份挂载" "$(mountpoint -q /mnt/dsm-backup && echo OK || echo NO)" "OK"
+ck "restic 24h 内快照" "$(find /mnt/dsm-backup/nas-backup/restic/snapshots -type f -mmin -1440 2>/dev/null | grep -q . && echo FRESH || echo STALE)" "FRESH"
+ck "fnOS 远程挂载" "$(sshpass -f /root/.fnos-pass ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 root@192.168.110.118 'mount | grep -c trim_nfs' 2>/dev/null)" "2"
+echo "===== 结果：PASS=$PASS  FAIL=$FAIL ====="
+[ "$FAIL" = "0" ] && echo "总判定：PASS（全部通过）" || echo "总判定：FAIL（存在异常，请复核）"
+exit $FAIL

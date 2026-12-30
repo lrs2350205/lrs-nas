@@ -1,0 +1,11 @@
+[Unit]
+Description=NAS Wake-On-LAN Setup
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /root/nas-wol.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

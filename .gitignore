@@ -1,0 +1,16 @@
+# 密钥与本地状态
+*.secret
+*.token
+.env
+*-pass
+*.pass
+beszel_data/
+beszel_data.db
+*.raw
+*.img
+*.ppm
+*.bin
+# 含密文件绝不入库
+*含明文*
+*_hive*
+*.reg

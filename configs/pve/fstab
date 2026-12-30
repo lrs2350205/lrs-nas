@@ -1,0 +1,6 @@
+# <file system> <mount point> <type> <options> <dump> <pass>
+/dev/pve/root / ext4 errors=remount-ro 0 1
+UUID=002C-21A2 /boot/efi vfat defaults 0 1
+/dev/pve/swap none swap sw 0 0
+proc /proc proc defaults 0 0
+192.168.110.12:/volume2/fnos /mnt/dsm-backup nfs vers=3,nolock,soft,timeo=50,retrans=3,_netdev,nofail,noatime 0 0

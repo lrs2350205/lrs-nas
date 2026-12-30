@@ -1,0 +1,7 @@
+[Unit]
+Description=Auto-heal fnOS remote NFS mounts (/vol02)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vol02-automount.sh

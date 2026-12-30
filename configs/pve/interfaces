@@ -1,0 +1,41 @@
+# /etc/network/interfaces —— 2026-12-30 重写：双有线口绑定，插哪个口都能通
+# 说明：原来管理口是 wlo1（USB 无线，PVE 内核无驱动，实际不可用）
+#       现在改成：enp2s0 + enp4s0 做 active-backup 绑定（bond0）→ vmbr2 拿 192.168.1.12
+#       两根网线随便插哪个口都通；两个口都插则为冗余（坏一根不断网）
+auto lo
+iface lo inet loopback
+
+# 双有线口绑定：enp2s0 = MAC 00:03:ee:00:09:3e（原 Windows 以太网3/板载第一口）
+#             enp4s0 = MAC 00:03:ee:00:09:3f（原 Windows 以太网4/板载第二口）
+auto bond0
+iface bond0 inet manual
+    bond-slaves enp2s0 enp4s0
+    bond-mode active-backup
+    bond-miimon 100
+    bond-min-links 1
+
+# 外网 / 管理桥：固定 IP 192.168.1.12，网关 192.168.1.1（SSH、8006 网页、PVE 上网都走这里）
+auto vmbr2
+iface vmbr2 inet static
+    address 192.168.1.12/24
+    gateway 192.168.1.1
+    bridge-ports bond0
+    bridge-stp off
+    bridge-fd 0
+
+# 内网桥：容器/VM 的 192.168.110.0/24（PVE = 192.168.110.10，作 CT/VM 网关 + NAT 出口）
+auto vmbr0
+iface vmbr0 inet static
+    address 192.168.110.10/24
+    bridge-ports none
+    bridge-stp off
+    bridge-fd 0
+
+# 内网桥 2：iKuai 的 LAN 侧（保持原样）
+auto vmbr1
+iface vmbr1 inet manual
+    bridge-ports none
+    bridge-stp off
+    bridge-fd 0
+
+source /etc/network/interfaces.d/*

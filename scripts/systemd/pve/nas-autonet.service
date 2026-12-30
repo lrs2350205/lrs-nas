@@ -1,0 +1,12 @@
+[Unit]
+Description=NAS Network Self-Check (read-only, config is static in /etc/network/interfaces)
+After=networking.service
+Wants=networking.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /root/setup_nas_network.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

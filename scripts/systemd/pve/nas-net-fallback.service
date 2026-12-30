@@ -1,0 +1,7 @@
+[Unit]
+Description=NAS Network Fallback (ensure mgmt IP 192.168.1.12 after boot)
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /root/nas-net-fallback.sh

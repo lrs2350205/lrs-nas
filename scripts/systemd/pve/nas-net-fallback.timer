@@ -1,0 +1,10 @@
+[Unit]
+Description=Run NAS network fallback 75s after boot
+
+[Timer]
+OnBootSec=75s
+AccuracySec=5s
+Unit=nas-net-fallback.service
+
+[Install]
+WantedBy=timers.target

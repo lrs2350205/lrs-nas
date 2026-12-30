@@ -1,0 +1,12 @@
+[Unit]
+Description=NAS VM Network NAT (vmbr0 <-> vmbr2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /root/nas-nat.sh
+
+[Install]
+WantedBy=multi-user.target

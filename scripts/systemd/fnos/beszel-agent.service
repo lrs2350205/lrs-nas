@@ -1,0 +1,17 @@
+[Unit]
+Description=Beszel Agent (fnOS)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/beszel-agent/beszel-agent
+Environment="LISTEN=45877"
+Environment="KEY=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBiEC0k4jcUICy7D72B16EBCd+aVZUbbRdWYYdW0n6Vj"
+Environment="TOKEN=<BESZEL_UNIVERSAL_TOKEN>"
+Environment="HUB_URL=http://192.168.110.10:8090"
+Restart=on-failure
+RestartSec=5
+StateDirectory=beszel-agent
+
+[Install]
+WantedBy=multi-user.target

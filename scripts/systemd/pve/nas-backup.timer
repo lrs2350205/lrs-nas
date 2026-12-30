@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily NAS config backup at 03:30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=nas-backup.service
+
+[Install]
+WantedBy=timers.target
