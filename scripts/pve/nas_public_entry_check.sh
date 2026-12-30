@@ -1,11 +1,11 @@
 #!/bin/bash
-# nas_public_entry_check.sh —— lrs NAS 公网入口与系统自检 v2.2 (2026-12-30 PVE9/核显直通最终版)
+# nas_public_entry_check.sh —— lrs NAS 公网入口与系统自检 v2.3 (2026-12-30 PVE9/核显直通/Sunshine 2026.914 最终版)
 # 用法：NAS_DOMAIN=nas.example.com bash /root/nas_public_entry_check.sh
 D="${NAS_DOMAIN:-nas.example.com}"   # 换成你自己的域名
 UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 PASS=0; FAIL=0
 ck(){ if [ "$2" = "$3" ]; then printf '  [PASS] %-42s %s\n' "$1" "$2"; PASS=$((PASS+1)); else printf '  [FAIL] %-42s got=%s want=%s\n' "$1" "$2" "$3"; FAIL=$((FAIL+1)); fi; }
-echo "===== $(date '+%F %T') 公网入口与系统自检 v2.2 ====="
+echo "===== $(date '+%F %T') 公网入口与系统自检 v2.3 ====="
 echo "-- 1. 服务 --"
 for s in nas-autonet nas-nat nas-wol dnsmasq cloudflared beszel beszel-agent pveproxy pvedaemon pvestatd zramswap; do ck "$s" "$(systemctl is-active $s)" "active"; done
 ck "nas-backup.timer" "$(systemctl is-active nas-backup.timer)" "active"
@@ -61,7 +61,8 @@ for u in "https://$D/" "https://pve.$D/" "https://fnos.$D/" "https://fnos2.$D/" 
 done
 # sunshine 入口只有 VM101(Win10Pro) 手动开机时才在线，未开时跳过不算错
 if [ "$(qm status 101 2>/dev/null | awk '{print $2}')" = "running" ]; then
-  ck "https://sunshine.$D" "$(curl -sk -o /dev/null -w '%{http_code}' -A "$UA" -H 'Accept: text/html' --max-time 15 --retry 3 --retry-delay 1 --retry-all-errors https://sunshine.$D/)" "200"
+  # Sunshine v2026.914 起根路径 307 跳 /welcome，用 -L 跟随到最终 200
+  ck "https://sunshine.$D" "$(curl -skL -o /dev/null -w '%{http_code}' -A "$UA" -H 'Accept: text/html' --max-time 15 --retry 3 --retry-delay 1 --retry-all-errors https://sunshine.$D/)" "200"
 else
   printf '  [SKIP] %-42s %s\n' "https://sunshine.$D" "VM101 未开机(手动模式)"
 fi

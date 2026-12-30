@@ -117,7 +117,7 @@ gh search repos "lightweight monitoring docker" --sort stars --limit 20
 | 6 | [gdy666/lucky](https://github.com/gdy666/lucky) | — | 反向代理/DDNS/端口转发（110 在用） | ✅ **升级**：v2.17.3 → **3.8.1**（经 `docker.1panel.live` 加速源） |
 | 7 | [hslr-s/sun-panel](https://github.com/hslr-s/sun-panel) | — | 导航门户（根域名上游） | ✅ **升级**：v1 → **V2.0.3**（自动迁移数据并备份） |
 | 8 | [portainer/portainer](https://github.com/portainer/portainer) | — | 容器管理 | ✅ **升级**：1.24.2 → **CE 2.45.6**（`-ce:lts` 镜像，数据平滑迁移） |
-| 9 | [Sunshine (LizardByte)](https://github.com/LizardByte/Sunshine) | — | 自托管串流服务端 | ⏸ **未升级**：官方 release `v2026.914.233613`；本机为 2024.1025 第三方汉化版，配合 `sunshine.conf` 指定 adapter/output 已实测出流（QSV HEVC），升级有行为变化风险，记为可选 |
+| 9 | [Sunshine (LizardByte)](https://github.com/LizardByte/Sunshine) | — | 自托管串流服务端 | ✅ **已升级**：2024.1025 第三方汉化版 → 官方 **v2026.914.233613**（MSI 静默安装，配置/凭据/已配对设备保留；`h264_qsv`/`hevc_qsv` 正常；Web 根路径改为 307→`/welcome`） |
 | 10 | fnOS 生态（延续 §B） | — | CF-Server-Monitor 等 | 无新增采纳 |
 
 **本轮落地结论**：PVE 9 升级与核显直通不依赖任何第三方脚本（官方工具链 + 社区 ROM `12-n100-q10.rom` 仅作固件，不入库）；容器三件套全部换当前版本镜像并验证；安全类项目只吸收「公网入口只走隧道」这一条既有实践。

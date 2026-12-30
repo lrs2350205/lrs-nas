@@ -116,7 +116,7 @@ qm set 101 --hostpci1 0000:00:1f.3                                       # 音�
 ```
 - 安装时加载 virtio-win ISO 驱动；装完设固定 IP `192.168.110.101`（装完可移除安装 ISO）。
 - **核显直通（已实测通过）**：必须 PVE 9.x / QEMU 11.x + `legacy-igd=1` + `romfile`，**不能用 `x-vga=1`**（与 legacy-igd 互斥）。Win10 内 Intel UHD Graphics 驱动正常（无 Code 43），Sunshine 用 QSV。详细记录与踩坑见 `second-env/README.md §五`。
-- Sunshine：`C://Program Files\Sunshine\config\sunshine.conf` 加 `adapter_name = Intel(R) UHD Graphics` 与 `output_name = {输出GUID}`（见 `configs/sunshine/sunshine.conf`）。
+- Sunshine：`C:/Program Files/Sunshine/config/sunshine.conf` 加 `adapter_name = Intel(R) UHD Graphics` 与 `output_name = {输出GUID}`（见 `configs/sunshine/sunshine.conf`）。
 - 自动登录：`reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoAdminLogon /t REG_SZ /d 1`，密码写 `DefaultPassword`（部署时设，不入库）；再注册计划任务 `sunshine-onlogon`（SYSTEM，登录后 45s `Restart-Service SunshineService`）。
 - **101 与 118 不能同时开**（8G 机型）：用 `scripts/pve/switch-to-101.sh` / `switch-to-118.sh` 切换。
 
@@ -211,6 +211,6 @@ cp configs/pve/98-nas-swap.conf /etc/sysctl.d/98-nas-swap.conf && sysctl --syste
 
 ```bash
 bash /root/nas_healthcheck.sh                                        # 期望：无 FAIL；VM101=stopped 为预期 WARN
-NAS_DOMAIN=nas.example.com bash /root/nas_public_entry_check.sh      # 期望：PASS=73 FAIL=0（VM101 未开时 sunshine 记 SKIP）
+NAS_DOMAIN=nas.example.com bash /root/nas_public_entry_check.sh      # 期望：PASS=73 FAIL=0（VM101 未开时 sunshine 记 SKIP；sunshine 入口用 -L 跟随新版 307）
 ```
 两条脚本都在 `scripts/pve/`，纯只读、不改配置，可放心反复跑。

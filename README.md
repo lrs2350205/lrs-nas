@@ -87,7 +87,7 @@ bash /root/nas_healthcheck.sh                                    # 健康检查�
 NAS_DOMAIN=nas.example.com bash /root/nas_public_entry_check.sh  # 公网入口 73 项自检
 ```
 
-最近一次结果（PVE 9.3.1 / QEMU 11.1.3 / 内核 7.0.14，118 running、101 stopped）：`healthcheck` 仅预期 WARN（101 手动停用、开机初期内存吃紧）；`public_entry_check` **PASS=73 FAIL=0**（sunshine 入口在 101 开机时单独验证为 200）。
+最近一次结果（PVE 9.3.1 / QEMU 11.1.3 / 内核 7.0.14，118 running、101 stopped）：`healthcheck` 仅预期 WARN（101 手动停用、开机初期内存吃紧）；`public_entry_check` **PASS=73 FAIL=0**（v2.3；sunshine 入口在 101 开机时经 `-L` 跟随 307 到 200）。
 
 ## 安全与脱敏声明
 
