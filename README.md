@@ -2,7 +2,7 @@
 
 > 基于 **Proxmox VE 9.3**（内核 7.0.14 / QEMU 11.1）的单机家庭 NAS：飞牛 fnOS 负责日常文件/相册/影视，群晖 SA6400 负责两块 12T 大容量存储与 NFS，Win10Pro 跑 **Sunshine + QSV 硬编（核显直通已修通）** 供 Moonlight 串流；公网入口全部走 **Cloudflare Tunnel + 自有域名**，配有 **Beszel 轻量监控（含 MCP AI 接口）** 与 **restic 加密备份**。
 >
-> 最后更新：2026-12-30（PVE 9 升级 / 核显直通实测通过 / 110 容器升级版） ｜ 硬件：Intel N100 · 8GB RAM · 512GB NVMe + 2×12TB HDD
+> 最后更新：2027-01-01（错误日志全面排查整改：PVE apt 源/兜底脚本/frpc 权限 + fnOS 118 samba/qga/备份服务修复） ｜ 硬件：Intel N100 · 8GB RAM（待换 16GB DDR4）· 512GB NVMe + 2×12TB HDD
 
 ---
 
@@ -87,7 +87,7 @@ bash /root/nas_healthcheck.sh                                    # 健康检查�
 NAS_DOMAIN=nas.example.com bash /root/nas_public_entry_check.sh  # 公网入口 73 项自检
 ```
 
-最近一次结果（PVE 9.3.1 / QEMU 11.1.3 / 内核 7.0.14，118 running、101 stopped）：`healthcheck` 仅预期 WARN（101 手动停用、开机初期内存吃紧）；`public_entry_check` **PASS=73 FAIL=0**（v2.3；sunshine 入口在 101 开机时经 `-L` 跟随 307 到 200）。
+最近一次结果（PVE 9.3.1 / QEMU 11.1.3 / 内核 7.0.14，118 running、101 stopped）：`healthcheck` PASS 40 + 2 条预期 WARN（101 手动停用、内存可用 873MB<12%）；`public_entry_check` **PASS=73 FAIL=0**（v2.3；sunshine 入口在 101 开机时经 `-L` 跟随 307 到 200）。2027-01-01 复检：`systemctl --failed`（PVE）=0、apt 无待升级、fnOS 118 内部 failed=0 且 445/SMB、backup_service、qemu-guest-agent 均正常。
 
 ## 安全与脱敏声明
 

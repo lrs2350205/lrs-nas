@@ -3,7 +3,7 @@
 # 就直接把 192.168.1.12 配到有载波的那个物理口上（不依赖 bond/桥），保证 SSH 永远进得来。
 LOG=/var/log/nas-net-fallback.log
 echo "[$(date '+%F %T')] 兜底检查" >> "$LOG"
-if ip -4 -o addr | grep -q '192.168.1.12/'; then echo "  OK: 192.168.1.12 已在 $(ip -4 -o addr | awk '$4 ~ /^192.168.1.12\\// {print $2}' | tr '\n' ' ')" >> "$LOG"; exit 0; fi
+if ip -4 -o addr | grep -q '192.168.1.12/'; then echo "  OK: 192.168.1.12 已在 $(ip -4 -o addr | awk 'index($4,"192.168.1.12/")==1 {print $2}' | tr '\n' ' ')" >> "$LOG"; exit 0; fi
 for n in enp2s0 enp4s0; do ip link set dev $n up 2>/dev/null; done
 sleep 3
 for n in enp2s0 enp4s0; do
