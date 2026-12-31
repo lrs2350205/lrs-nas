@@ -2,7 +2,7 @@
 
 > 基于 **Proxmox VE 9.3**（内核 7.0.14 / QEMU 11.1）的单机家庭 NAS：飞牛 fnOS 负责日常文件/相册/影视，群晖 SA6400 负责两块 12T 大容量存储与 NFS，Win10Pro 跑 **Sunshine + QSV 硬编（核显直通已修通）** 供 Moonlight 串流；公网入口全部走 **Cloudflare Tunnel + 自有域名**，配有 **Beszel 轻量监控（含 MCP AI 接口）** 与 **restic 加密备份**。
 >
-> 最后更新：2027-01-01（错误日志全面排查整改：PVE apt 源/兜底脚本/frpc 权限 + fnOS 118 samba/qga/备份服务修复） ｜ 硬件：Intel N100 · 8GB RAM（待换 16GB DDR4）· 512GB NVMe + 2×12TB HDD
+> 最后更新：2027-01-01（换回 16GB DDR4 实测通过：15733MB、压测 0 错、healthcheck PASS 41/WARN 1、公网入口 73/0） ｜ 硬件：Intel N100 · **16GB DDR4-3200** · 512GB NVMe + 2×12TB HDD
 
 ---
 
@@ -16,7 +16,7 @@
 | 串流游戏 / 远程桌面（Moonlight） | **VM101 Win10Pro**，N100 核显（`8086:46D1`）经 `legacy-igd=1 + romfile=12-n100-q10.rom` 直通，Sunshine 使用 QuickSync `h264_qsv/hevc_qsv`，手动开机 |
 | 监控与告警 | **Beszel v0.22**（hub + PVE/fnOS 两个 agent，合计约 70MB 内存），附 **MCP 只读接口** 供 AI 助手查询 |
 | 配置级灾备 | **restic 0.18** 每日 03:30 把 PVE/fnOS 配置加密备份到 12T 硬盘（NFSv3） |
-| 内存紧张（8GB）的调优 | 117=3G 常驻、118=3G 与 101=5G **二选一**（`switch-to-101.sh` / `switch-to-118.sh` 一键切换）；**zram (zstd 3.8G)** 优先压缩交换；swappiness=100 |
+| 内存（2027-01-01 已换 16GB） | 16GB 下 117+118+110 同开 available ~8G、zram 自动 7.7G（zstd）+ swappiness=100；8GB 时代 117=3G 常驻、118=3G 与 101=5G **二选一**（`switch-to-101.sh` / `switch-to-118.sh` 保留）；101+118 同开与 117/118→4G 待 24h 后调优 |
 | 免配置错乱 | 网络脚本 `setup_nas_network.sh` + `nas-nat.sh` + 开机兜底 `nas-net-fallback` 全固化 |
 
 > **核显直通结论（已实测）**：PVE 8.4 / QEMU 9.2 的 `legacy-igd` 认不出 N100 核显 `0x46D1`（Win10 Code 43，Moonlight 503）。升级到 **PVE 9.3.1 / QEMU 11.1.3 / 内核 7.0.14** 后，按 `second-env §五` 给 101 配 `hostpci0: 0000:00:02,romfile=12-n100-q10.rom,legacy-igd=1` + `vga: none`，Win10 内 Intel UHD 驱动正常（无 Code 43），Sunshine 启动即找到 `h264_qsv` / `hevc_qsv` 编码器并出流。**`12-n100-q10.rom` 属第三方固件，不随本仓库分发**，请按 `second-env §五` 自行获取并放到 `/usr/share/kvm/`。118 不再直通核显（核显归 101）。
@@ -27,7 +27,7 @@
                 互联网 (Cloudflare 边缘, 无需公网 IP)
                               │  cloudflared (token 隧道)
    ┌──────────────────────────┴───────────────────────────┐
-   │                PVE 9.3.1 (N100, 8G, 内核 7.0.14)      │
+   │                PVE 9.3.1 (N100, 16G, 内核 7.0.14)     │
    │  vmbr2 192.168.1.12/24 (bond0 ← enp2s0)               │
    │  vmbr0 192.168.110.10/24 (内网桥 + dnsmasq)           │
    │                                                       │
@@ -87,7 +87,7 @@ bash /root/nas_healthcheck.sh                                    # 健康检查�
 NAS_DOMAIN=nas.example.com bash /root/nas_public_entry_check.sh  # 公网入口 73 项自检
 ```
 
-最近一次结果（PVE 9.3.1 / QEMU 11.1.3 / 内核 7.0.14，118 running、101 stopped）：`healthcheck` PASS 40 + 2 条预期 WARN（101 手动停用、内存可用 873MB<12%）；`public_entry_check` **PASS=73 FAIL=0**（v2.3；sunshine 入口在 101 开机时经 `-L` 跟随 307 到 200）。2027-01-01 复检：`systemctl --failed`（PVE）=0、apt 无待升级、fnOS 118 内部 failed=0 且 445/SMB、backup_service、qemu-guest-agent 均正常。
+最近一次结果（2027-01-01 01:06，**16GB DDR4-3200**，PVE 9.3.1 / QEMU 11.1.3 / 内核 7.0.14，117+118+110 running、101 stopped）：`free -m` total **15733MB** / available **8073~8532MB**；3 轮内存压测 0 错、EDAC CE/UE=0；`healthcheck` **PASS 41 / WARN 1 / FAIL 0**（唯一 WARN = 101 手动停用，内存 WARN 已消失）；`public_entry_check` **PASS=73 FAIL=0**；`systemctl --failed`（PVE）=0。fnOS 118：failed=0、qemu-guest-agent/backup_service/nmbd/winbind/exim4/trim_main active；SMB 开关在 fnOS 内默认关（需网页端打开，当前已手动 start smbd、445 监听）。
 
 ## 安全与脱敏声明
 

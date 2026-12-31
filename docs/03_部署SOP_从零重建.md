@@ -20,7 +20,7 @@
 
 ## 1. 阶段 A：硬件与 BIOS
 
-1. 内存 ≥8GB（本项目 8G，靠 zram + 控制 VM 内存够用）。
+1. 内存 ≥8GB（本项目 **16GB DDR4-3200**，2027-01-01 实测通过；8G 时靠 zram + 控制 VM 内存也够用）。
 2. BIOS：`VT-x (VMX)` = Enabled，`VT-d` = Enabled，`Above 4G decoding` = Enabled（直通大地址空间），`IOMMU` 保持默认开启，启动顺序把 NVMe 放第一。
 3. 有线双口都接（或只接 enp2s0），记住 MAC（本项目 `00:03:ee:00:09:3e` / `...:3f`）。
 4. 若一直用无线 USB 网卡（如早期的 wlo1），**不要依赖它做管理口**——PVE 默认内核常缺驱动/掉线，最终方案是有线 bond。
@@ -118,7 +118,7 @@ qm set 101 --hostpci1 0000:00:1f.3                                       # 音�
 - **核显直通（已实测通过）**：必须 PVE 9.x / QEMU 11.x + `legacy-igd=1` + `romfile`，**不能用 `x-vga=1`**（与 legacy-igd 互斥）。Win10 内 Intel UHD Graphics 驱动正常（无 Code 43），Sunshine 用 QSV。详细记录与踩坑见 `second-env/README.md §五`。
 - Sunshine：`C:/Program Files/Sunshine/config/sunshine.conf` 加 `adapter_name = Intel(R) UHD Graphics` 与 `output_name = {输出GUID}`（见 `configs/sunshine/sunshine.conf`）。
 - 自动登录：`reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoAdminLogon /t REG_SZ /d 1`，密码写 `DefaultPassword`（部署时设，不入库）；再注册计划任务 `sunshine-onlogon`（SYSTEM，登录后 45s `Restart-Service SunshineService`）。
-- **101 与 118 不能同时开**（8G 机型）：用 `scripts/pve/switch-to-101.sh` / `switch-to-118.sh` 切换。
+- **101 与 118 同开**：8G 机型不能同时开（用 `scripts/pve/switch-to-101.sh` / `switch-to-118.sh` 切换）；16GB 下待调优阶段实测同开（见 04 §4.5）。
 
 ### 4.4 LXC110 · Debian Docker 宿主
 
